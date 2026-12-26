@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Follow queue</title>
+<meta name="claude:search" content="A tap-through list of social accounts to follow by hand, one at a time, like a take-a-number queue. Paste usernames or profile links, open each profile, then mark it followed, requested, not found or skipped. It keeps a daily limit and a pause button. Red ticket panel on top, lists below. Also called a follow list, follow tracker or checklist.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Browsers from before mid-2024 don't know light-dark() and get the light colors. */
+:root{--bg:#fff;--ink:#1d1412;--mute:#6d5650;--rule:#e6cdc5;--band:#c5311b}
+@supports(color:light-dark(red,red)){:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#1b1211);--ink:light-dark(#1d1412,#f7ebe7);--mute:light-dark(#6d5650,#c3a8a0);
+  --rule:light-dark(#e6cdc5,#4a332d);--band:light-dark(#c5311b,#8a2111)}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+h1{font-size:26px;font-weight:600}
+h2{font-size:28px;font-weight:700}
+p{margin:0}
+button,.go,input,textarea{font:inherit;color:inherit}
+button,.go{min-height:48px;border-radius:8px;border:2px solid currentColor;background:none;font-weight:600;cursor:pointer;padding:8px 16px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+.now{background:var(--band);color:#fff;padding-top:18px}
+.now::after{content:"";display:block;height:14px;margin-top:26px;background:radial-gradient(circle at 12px 16px,var(--bg) 8px,transparent 8.6px) 0 0/24px 14px repeat-x}
+.now :focus-visible{outline-color:#fff}
+.now button,.now .go{transition:opacity .15s}
+.wait .now button,.wait .now .go{opacity:.5}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}
+#who{font:700 52px/1.02 "Barlow Condensed","Arial Narrow",sans-serif;font-size:clamp(25px,calc((100vw - 40px)/(var(--n,8)*.52)),84px);margin-top:30px;overflow-wrap:anywhere}
+#note{margin-top:8px;max-width:60ch;overflow-wrap:anywhere}
+#trouble{background:#fff;color:#1d1412;border-radius:8px;padding:10px 14px;margin-top:14px}
+#ask{font-weight:600;margin-top:22px;overflow-wrap:anywhere}
+.go{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;background:#fff;color:#1d1412;border-color:#fff;min-height:60px;font-size:19px;margin-top:22px;overflow-wrap:anywhere}
+.marks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+#message{font-size:19px;margin-top:26px;max-width:46ch}
+#resume{margin-top:18px}
+
+main.wrap{display:grid;gap:44px;padding-top:32px;padding-bottom:96px}
+label{display:block;margin:10px 0 6px;font-weight:500}
+textarea,input{width:100%;border:2px solid var(--rule);border-radius:8px;background:var(--bg);padding:10px 12px}
+textarea{resize:vertical;min-height:112px}
+input{width:96px}
+.solid{background:var(--band);border-color:var(--band);color:#fff}
+#add{margin-top:10px;width:100%}
+#more>button{margin-top:14px}
+.hint{color:var(--mute);margin-top:10px;overflow-wrap:anywhere}
+#more ul{margin:6px 0 0;padding-left:20px;overflow-wrap:anywhere}
+fieldset{border:0;margin:14px 0;padding:0}
+legend{padding:0;font-weight:600}
+fieldset label{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;overflow-wrap:anywhere}
+fieldset input{width:22px;height:22px;flex:none;accent-color:var(--band)}
+.list{list-style:none;margin:12px 0 0;padding:0;border-top:2px solid var(--rule)}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;border-bottom:1px solid var(--rule);padding:8px 0}
+.name{display:block;font-weight:600;font-size:18px;color:inherit;overflow-wrap:anywhere;padding:4px 0}
+.meta{color:var(--mute);font-size:15px;overflow-wrap:anywhere}
+.list button{border-color:var(--rule);min-width:88px}
+#doneBox{margin-top:36px}
+.say{position:fixed;left:12px;right:12px;bottom:12px;max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 8px 8px 16px;min-height:52px}
+.say button{min-height:44px;border:0}
+footer{color:var(--mute);border-top:2px solid var(--rule);padding-top:16px;max-width:70ch}
+@media(min-width:760px){
+  .marks{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .go{max-width:520px}.marks{max-width:640px}
+  main.wrap{grid-template:auto 1fr/minmax(0,1fr) minmax(0,1.25fr);column-gap:56px;align-items:start}
+  .lists{grid-column:2;grid-row:1/span 2}
+  footer{grid-column:1/-1}
+  #add{width:auto}
+}
+</style>
+</head>
+<body>
+<header class="now">
+  <div class="wrap">
+    <div class="bar"><h1>Follow queue</h1><p id="count"></p></div>
+    <p id="trouble" role="alert" hidden></p>
+    <div id="card" hidden>
+      <h2 id="who"></h2>
+      <p id="note"></p>
+      <a id="go" class="go" rel="noreferrer"></a>
+      <p id="ask"></p>
+      <div id="marks" class="marks" role="group" aria-labelledby="ask">
+        <button type="button" data-mark="followed">Followed</button>
+        <button type="button" data-mark="requested">Requested</button>
+        <button type="button" data-mark="not_found">Not found</button>
+        <button type="button" data-mark="skipped">Skip</button>
+      </div>
+    </div>
+    <p id="message">Opening your list…</p>
+    <button type="button" id="resume" hidden>Resume now</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2>Add accounts</h2>
+    <label for="paste">Usernames or profile links, one per line</label>
+    <textarea id="paste" placeholder="@username" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+    <button type="button" id="add" class="solid" disabled>Add to queue</button>
+    <p id="result" class="hint" role="status"></p>
+    <div id="more"></div>
+  </section>
+
+  <section>
+    <h2>Daily limit</h2>
+    <label for="limit">Follows in any 24 hours</label>
+    <input id="limit" type="number" inputmode="numeric" min="1" max="100" value="20" disabled>
+    <p class="hint">A cautious starting point, not an official Instagram number.</p>
+    <button type="button" id="warned" style="margin-top:16px" disabled>Instagram showed a warning</button>
+    <p class="hint">Pauses the queue for 24 hours, so you don’t keep trying during a block.</p>
+  </section>
+
+  <div id="lists" class="lists" hidden>
+    <section id="waitingBox"><h2 id="waitingTitle"></h2><ul id="waiting" class="list"></ul></section>
+    <section id="doneBox"><h2 id="doneTitle"></h2><ul id="done" class="list"></ul></section>
+  </div>
+
+  <footer>You tap Follow yourself, in your own Instagram app. This page never signs in to Instagram and can’t see whether a follow went through, so it records what you tell it. It isn’t made by or connected to Instagram.</footer>
+</main>
+<div id="say" class="say" role="status" hidden><span id="sayText"></span><button type="button" id="undo" hidden>Undo</button></div>
+
+<script src="handles.js"></script>
+<script>
+'use strict';
+{
+  const $ = id => document.getElementById(id);
+  const LABEL = { queued: 'Waiting', followed: 'Followed', requested: 'Requested, waiting for approval', skipped: 'Skipped', not_found: 'Not found' };
+  const COUNTS = new Set(['followed', 'requested']);   // what uses up the daily limit
+  const MAX_WAITING = 200, AT_ONCE = 5, DAY = 24 * 60 * 60 * 1000;
+
+  let db = null;                   // stays null when this view can't save
+  let ready = false;               // the saved list has loaded and is still connected
+  let busy = false;                // a change is being saved
+  let rows = new Map();            // username -> checked row
+  let settings = { limit: 20, pausedUntil: '' };
+
+  // ---- This browser's memory. Only conveniences: losing it loses nothing saved.
+  // Each tab keeps its own, and a new tab starts from the last one used.
+  function recall(key) { try { return sessionStorage.getItem(key) ?? localStorage.getItem(key) ?? ''; } catch { return ''; } }
+  function remember(key, value) { try { sessionStorage.setItem(key, value); localStorage.setItem(key, value); } catch { /* fine without */ } }
+  let opened = recall('opened').split(' ').filter(Handles.isHandle);   // profiles opened and not marked yet, latest last
+  function setOpened(list) { opened = list; remember('opened', list.join(' ')); }
+  function setPaste(text) { $('paste').value = text; remember('draft', text); }
+
+  // ---- Taps are ignored while a change is being saved, and for 0.7 seconds after anything
+  // on the page has moved, because the finger was aiming at what used to be there.
+  let settle;
+  function moved() {
+    document.body.classList.add('wait');
+    clearTimeout(settle);
+    settle = setTimeout(() => document.body.classList.toggle('wait', busy), 700);
+  }
+  document.addEventListener('click', e => {
+    if (document.body.classList.contains('wait')) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  const sizes = new ResizeObserver(moved);
+  for (const e of document.querySelectorAll('.now .wrap > *, #card > *, main > *, .list')) sizes.observe(e);
+
+  // ---- Messages show at the bottom of the screen, wherever the page is scrolled.
+  let hide;
+  function hush() { clearTimeout(hide); $('say').hidden = true; moved(); }
+  function say(text, undo) {
+    $('sayText').textContent = text;
+    $('undo').hidden = !undo;
+    $('undo').onclick = undo;
+    $('say').hidden = false;
+    clearTimeout(hide);
+    hide = setTimeout(hush, 10000);
+  }
+
+  // ---- Saving
+  // Saved rows are data from outside the page: check every field, and drop any row
+  // whose username isn't one, so that no link is ever built from it.
+  function readRow(id, d) {
+    if (!d || !Handles.isHandle(id)) return null;
+    const text = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+    return {
+      status: Object.hasOwn(LABEL, d.status) ? d.status : 'queued',
+      note: text(d.note, 200), source: text(d.source, 500), addedBy: text(d.addedBy, 20),
+      addedAt: text(d.addedAt, 40), doneAt: text(d.doneAt, 40)
+    };
+  }
+  const readRows = docs => new Map(docs.map(d => [d.id, readRow(d.id, d.data())]).filter(([, row]) => row));
+  const validLimit = n => Number.isInteger(n) && n >= 1 && n <= 100;
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const status = handle => rows.get(handle)?.status;
+  function put(handle, row) { if (row) rows.set(handle, row); else rows.delete(handle); draw(); }
+
+  let turn = 0;                    // goes up when a change is given up on
+  // Waits for the store. If the change has been given up on by then, the answer must not set off anything else.
+  async function answer(call) {
+    const mine = turn, result = await call;
+    if (mine !== turn) throw { code: 'late' };
+    return result;
+  }
+  // Reads what the store itself has. The page's own view can be an old copy, or show saves that never arrived.
+  async function fresh(ref) {
+    const snap = await answer(ref.get());
+    if (snap.metadata.fromCache) throw { code: 'unavailable' };
+    return snap;
+  }
+
+  // Below, a page without a store notes each change itself. With a store, the listeners at the end do that,
+  // for this page's own saves too, so that what is shown is always the newest.
+
+  // Replaces an account's row, but only if it is still what this page showed. No row means not on the list.
+  // Resolves to false, and shows the newer row, if another device changed it first. The store has no
+  // "only if unchanged" write, so a change made elsewhere while this one is on its way still gets lost.
+  async function change(handle, from, to) {
+    const doc = db?.doc('accounts/' + handle);
+    const now = db ? readRow(handle, (await fresh(doc)).data()) : rows.get(handle);
+    if (!same(now, from)) { put(handle, now); return false; }
+    if (db) await answer(to ? doc.set(to) : doc.delete()); else put(handle, to);
+    return true;
+  }
+  // Each setting is its own document, so saving one can't undo the other.
+  async function setting(name, value) {
+    if (db) await answer(db.doc('state/' + name).set({ value })); else settings = { ...settings, [name]: value };
+    return true;
+  }
+
+  // Resolves to what the work gives, or to nothing if it failed and the person has been told.
+  async function attempt(what, work) {
+    const slow = setTimeout(say, 1500, 'Saving…');
+    let limit;
+    try {
+      return await Promise.race([work(), new Promise((_, fail) => {
+        limit = setTimeout(() => { turn++; fail({ code: 'late' }); }, 15000);
+      })]);
+    } catch (e) {
+      say(e?.code === 'quota_exceeded' ? `${what} wasn’t saved: the list is full. Remove some accounts first.`
+        : e?.code === 'resource_exhausted' ? `${what} wasn’t saved: too many changes at once. Wait a minute and try again.`
+        : e?.code === 'late' ? `No answer yet. ${what} may not be saved, so check your connection and try again.`
+        : `${what} wasn’t saved. Check your connection and try again.`);
+    } finally {
+      clearTimeout(slow);
+      clearTimeout(limit);
+      if ($('sayText').textContent === 'Saving…') hush();
+    }
+  }
+  // One change at a time, so nothing gets overwritten or moves while it is on its way.
+  async function locked(work) {
+    if (busy) return say('Still saving. Try that again in a moment.');
+    busy = true;
+    moved();
+    draw();
+    try { await work(); } finally { busy = false; moved(); draw(); }
+  }
+
+  // ---- Actions
+  async function swap(handle, from, to) {
+    const done = await attempt('@' + handle, () => change(handle, from, to));
+    if (done === false) say(status(handle) ? `@${handle} already says “${LABEL[status(handle)]}”, so nothing was changed.` : `@${handle} is no longer on the list.`);
+    return done;
+  }
+  const act = (handle, to, text) => locked(async () => {
+    const from = rows.get(handle), wasOpen = opened.includes(handle);
+    if (await swap(handle, from, to)) say(text, () => locked(async () => {
+      if (!await swap(handle, to, from)) return;
+      if (wasOpen) setOpened([...opened, handle]);
+      say(`Undone for @${handle}.`);
+    }));
+  });
+  const mark = (handle, next) => act(handle, { ...rows.get(handle), status: next, doneAt: next === 'queued' ? '' : new Date().toISOString() }, `@${handle}: ${LABEL[next].toLowerCase()}.`);
+  const remove = handle => act(handle, null, `Removed @${handle}.`);
+  function openProfile(handle) { setOpened([...opened.filter(h => h !== handle), handle]); draw(); }
+  const pause = (until, text, undo) => locked(async () => {
+    if (await attempt('The pause', () => setting('pausedUntil', until))) say(text, undo);
+  });
+
+  // Takes each name out of the box once it is on the list, and touches nothing else in there.
+  // So a failed save, a lost connection or a reload halfway through loses nothing.
+  const add = (names, { ignored = [], unsure = [], rejected = [] } = {}) => locked(async () => {
+    const start = Date.now(), lines = [];
+    const drop = handles => setPaste(Handles.without($('paste').value, handles));
+    let listed = new Map(), saved = 0;
+    $('more').replaceChildren();
+    $('result').textContent = '';
+    if (names.length || unsure.length) {
+      listed = db ? await attempt('This', async () => readRows((await fresh(db.collection('accounts'))).docs)) : rows;
+    }
+    const isListed = handle => !!listed?.has(handle);
+    const known = [...names, ...unsure.map(u => u.handle)].filter(isListed), ask = unsure.filter(u => !isListed(u.handle));
+    drop(known);
+
+    const missing = names.filter(handle => !isListed(handle));
+    const room = MAX_WAITING - [...listed?.values() ?? []].filter(r => r.status === 'queued').length;
+    const fit = listed ? missing.slice(0, Math.max(0, room)) : [];
+    for (let i = 0; i < fit.length; i += AT_ONCE) {
+      $('result').textContent = `Adding ${i + 1} of ${fit.length}…`;
+      const done = await attempt('Part of the list', async () => {
+        const all = await Promise.allSettled(fit.slice(i, i + AT_ONCE).map(async (handle, j) => {
+          const row = readRow(handle, { status: 'queued', addedBy: 'you', addedAt: new Date(start + i + j).toISOString() });
+          if (db) await answer(db.doc('accounts/' + handle).set(row)); else put(handle, row);
+          drop([handle]);
+          saved++;
+        }));
+        const failed = all.find(r => r.status === 'rejected');
+        if (failed) throw failed.reason;
+        return true;
+      });
+      if (!done) break;
+    }
+
+    const noRoom = listed ? missing.length - fit.length : 0, failed = missing.length - noRoom - saved;
+    if (saved) lines.push(`Added ${saved}.`);
+    if (known.length) lines.push(`${known.length} already on the list.`);
+    if (failed) lines.push(`${failed} not saved.`);
+    if (noRoom) lines.push(`${noRoom} not added, because the queue holds ${MAX_WAITING}.`);
+    const left = $('paste').value.trim(), nothing = !lines.length && !ask.length;
+    if (nothing) lines.push(left ? 'Nothing to add here. Start each username with an @, or paste profile links.' : 'Nothing to add. Type or paste a username first.');
+    else if (left && (lines.length || ignored.length || rejected.length)) lines.push('Whatever wasn’t added is still in the box.');
+    $('result').textContent = lines.join(' ');
+    const still = new Set(Handles.parse(left).rejected.map(r => r.input)), refused = rejected.filter(r => still.has(r.input));
+    $('more').replaceChildren(...reasons(refused), ...question(ask, refused), ...clearing());
+  });
+  function element(tag, props, ...children) {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children);
+    return e;
+  }
+  function button(textContent, onclick, props) { return element('button', { type: 'button', textContent, onclick, ...props }); }
+  function reasons(rejected) {
+    if (!rejected.length) return [];
+    const items = rejected.slice(0, 20).map(({ input, reason }) => element('li', {}, `${input.length > 80 ? input.slice(0, 80) + '…' : input}: ${reason}`));
+    if (rejected.length > 20) items.push(element('li', {}, `and ${rejected.length - 20} more`));
+    return [element('ul', {}, ...items)];
+  }
+  // Names that might not be Instagram usernames are only added once someone says so. One starts with a tick
+  // if only the @ is missing and it is in lowercase, as Instagram writes usernames. "Following" or "John" isn't.
+  function question(unsure, rejected) {
+    if (!unsure.length) return [];
+    const ticks = unsure.map(({ input, handle, reason }) => element('input', { type: 'checkbox', value: handle, checked: reason === 'no @' && input === handle }));
+    const labels = unsure.map(({ handle, reason }, i) => element('label', {}, ticks[i], '@' + handle + (reason === 'no @' ? '' : ` (${reason})`)));
+    return [element('fieldset', {}, element('legend', {}, 'Are these Instagram usernames?'), ...labels, button('Add the ticked ones', () => {
+      const names = ticks.filter(t => t.checked).map(t => t.value);
+      if (names.length) add(names, { rejected }); else say('Nothing is ticked yet.');
+    }, { id: 'addTicked', className: 'solid' }))];
+  }
+  function clearing() {
+    if (!$('paste').value.trim()) return [];
+    return [button('Clear the box', () => {
+      const text = $('paste').value;
+      setPaste('');
+      $('result').textContent = '';
+      $('more').replaceChildren();
+      say('Box cleared.', () => { setPaste([text, $('paste').value].filter(Boolean).join('\n')); say('The text is back in the box.'); });
+    }, { id: 'clear' })];
+  }
+
+  // ---- Drawing
+  const clock = when => new Date(when).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  function site(link) {
+    try {
+      const u = new URL(link);
+      return u.protocol === 'https:' && !/(^|\.)instagram\.com$/.test(u.hostname) ? u.hostname.replace(/^www\./, '') : '';
+    } catch { return ''; }
+  }
+  function describe(row) {
+    const parts = [];
+    if (row.status !== 'queued') parts.push(LABEL[row.status] + (Date.parse(row.doneAt) ? ', ' + clock(row.doneAt) : ''));
+    if (row.note) parts.push(row.note);
+    if (site(row.source)) parts.push(`Username checked on ${site(row.source)}`);
+    else if (row.addedBy !== 'you') parts.push('Username not confirmed');
+    return parts.join(' · ');
+  }
+
+  const nodes = new Map();         // one element per account, moved rather than rebuilt
+  function node(handle) {
+    if (!nodes.has(handle)) {
+      const name = element('a', { className: 'name', rel: 'noreferrer', textContent: '@' + handle });
+      name.addEventListener('click', () => { if (name.href && status(handle) === 'queued') openProfile(handle); });
+      nodes.set(handle, element('li', {}, element('div', {}, name, element('div', { className: 'meta' })),
+        button('', () => status(handle) === 'queued' ? remove(handle) : mark(handle, 'queued'))));
+    }
+    return nodes.get(handle);
+  }
+  function drawList(ul, handles, canOpen) {
+    handles.forEach((handle, i) => {
+      const li = node(handle), row = rows.get(handle), open = canOpen(handle), drawn = JSON.stringify([row, open]);
+      if (li.drawn !== drawn) {      // with a long list, writing every entry again each time would take seconds
+        li.drawn = drawn;
+        const name = li.querySelector('.name'), does = li.lastChild;
+        if (open) name.href = Handles.profileUrl(handle); else name.removeAttribute('href');
+        li.querySelector('.meta').textContent = describe(row);
+        does.textContent = row.status === 'queued' ? 'Remove' : 'Put back';
+        does.setAttribute('aria-label', `${does.textContent} @${handle}`);
+      }
+      if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
+    });
+    while (ul.children.length > handles.length) ul.lastChild.remove();
+  }
+
+  let layout = '';
+  function draw() {
+    // An account that was marked or removed, here or elsewhere, has to be opened again before it can be marked again.
+    if (ready && !busy && opened.some(h => status(h) !== 'queued')) setOpened(opened.filter(h => status(h) === 'queued'));
+
+    const by = (key, dir) => (a, b) => dir * rows.get(a)[key].localeCompare(rows.get(b)[key]) || a.localeCompare(b);
+    const waiting = [...rows.keys()].filter(h => status(h) === 'queued').sort(by('addedAt', 1));
+    const done = [...rows.keys()].filter(h => status(h) !== 'queued').sort(by('doneAt', -1));
+    const recent = done.map(h => rows.get(h)).filter(r => COUNTS.has(r.status)).map(r => Date.parse(r.doneAt)).filter(t => t > Date.now() - DAY).sort((a, b) => a - b);
+    const open = opened.filter(h => status(h) === 'queued');
+    // A profile that was opened and not marked yet may have been followed already, so it counts too.
+    const full = recent.length + open.length >= settings.limit;
+    const paused = Date.parse(settings.pausedUntil) > Date.now();
+    const latest = open.at(-1), now = latest ?? waiting[0];
+    const show = ready && !!now && !paused && (!!latest || !full);
+
+    $('count').textContent = ready && rows.size ? `${done.length} of ${rows.size} done · ${recent.length} of ${settings.limit} in 24 hours` : '';
+    $('card').hidden = !show;
+    $('message').hidden = show;
+    $('resume').hidden = !(ready && paused);
+    if (show) {
+      $('card').dataset.now = now;
+      $('who').textContent = '@' + now;
+      $('who').style.setProperty('--n', now.length + 1);
+      $('note').textContent = describe(rows.get(now));
+      $('go').href = Handles.profileUrl(now);
+      $('go').textContent = latest ? `Open @${now} again` : `Open @${now}`;
+      $('ask').textContent = !latest ? 'Open the profile first, then say what happened.'
+        : `Did you follow @${now}?` + (open.length > 1 ? ` ${open.length - 1} more to answer ${full ? 'before you can open others' : 'after this'}.` : '');
+      // Nothing can be recorded about a profile that was never opened.
+      for (const b of $('marks').children) b.disabled = !latest && b.dataset.mark !== 'skipped';
+    } else if (ready) {
+      $('message').textContent =
+        paused ? `Paused until ${clock(settings.pausedUntil)}. Instagram showed a warning, so give following a rest.`
+        : now ? `That’s ${recent.length} in 24 hours. Carry on from ${clock(recent[recent.length - settings.limit] + DAY)}, or change the limit below.`
+        : done.length ? 'All done. Add more accounts whenever you like.'
+        : 'Nothing waiting. Add the accounts you want to follow, then open them one by one.';
+    }
+
+    $('lists').hidden = !ready || !rows.size;
+    $('waitingBox').hidden = !waiting.length;
+    $('waitingTitle').textContent = `${waiting.length} waiting`;
+    drawList($('waiting'), waiting, handle => !paused && (!full || open.includes(handle)));
+    $('doneBox').hidden = !done.length;
+    $('doneTitle').textContent = `${done.length} done`;
+    drawList($('done'), done, () => true);
+
+    $('add').disabled = !ready || busy;
+    $('paste').readOnly = busy;
+    $('limit').disabled = $('warned').disabled = !ready;
+    if (document.activeElement !== $('limit')) $('limit').value = settings.limit;
+
+    const next = [show && now, waiting, done].join('|');
+    if (next !== layout) { layout = next; moved(); }
+  }
+
+  // ---- Events
+  $('go').addEventListener('click', () => openProfile($('card').dataset.now));
+  $('marks').addEventListener('click', e => {
+    const chosen = e.target.closest('button')?.dataset.mark;
+    if (chosen) mark($('card').dataset.now, chosen);
+  });
+  $('paste').addEventListener('input', () => remember('draft', $('paste').value));
+  $('add').addEventListener('click', () => {
+    const { handles, ...rest } = Handles.parse($('paste').value);
+    add(handles, rest);
+  });
+  $('limit').addEventListener('change', () => {
+    const n = Number($('limit').value);
+    locked(async () => {
+      if (!validLimit(n)) say('The limit has to be a whole number from 1 to 100.');
+      else if (await attempt('The limit', () => setting('limit', n))) say(`The limit is now ${n} in 24 hours.`);
+      $('limit').value = settings.limit;
+    });
+  });
+  $('warned').addEventListener('click', () => {
+    const before = settings.pausedUntil;
+    pause(new Date(Date.now() + DAY).toISOString(), 'Paused for 24 hours.', () => pause(before, 'The pause is undone.'));
+  });
+  $('resume').addEventListener('click', () => pause('', 'The pause is over.'));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) draw(); });
+  setInterval(draw, 60000);
+
+  // ---- Start
+  const restore = text => { if (text && !$('paste').value) setPaste(text); };
+  restore(recall('draft'));
+  window.claude?.hot?.snapshot?.(() => ({ draft: $('paste').value }));   // for when a new version of the page loads
+  window.claude?.hot?.ready?.(d => restore(d?.draft));
+
+  (async () => {
+    const slow = setTimeout(() => { $('message').textContent = 'Still connecting to your saved list…'; }, 10000);
+    const trouble = text => { clearTimeout(slow); $('trouble').textContent = text; $('trouble').hidden = false; };
+    db = await window.claude?.use?.('db').catch(() => null) ?? null;
+    if (!db) {
+      trouble('Your saved list can’t be opened here. This is a temporary one, and it will be gone when you close the page.');
+      ready = true;
+      return draw();
+    }
+    let lost = false;
+    const confirmed = new Set();
+    const listen = (name, read) => db.collection(name).onSnapshot(snap => {
+      if (lost) return;
+      read(snap.docs);
+      if (!snap.metadata.fromCache) confirmed.add(name);     // an old copy on this device doesn't count
+      if (confirmed.size === 2) { ready = true; clearTimeout(slow); }
+      draw();
+    }, () => {
+      lost = true;
+      ready = false;
+      $('message').textContent = '';
+      trouble('Lost the connection to your saved list. Close this page and open it again.');
+      draw();
+    });
+    listen('accounts', docs => { rows = readRows(docs); });
+    listen('state', docs => {
+      const value = id => docs.find(d => d.id === id)?.data()?.value;
+      settings = { limit: validLimit(value('limit')) ? value('limit') : 20, pausedUntil: String(value('pausedUntil') ?? '') };
+    });
+  })();
+}
+</script>
+</body>
+</html>
